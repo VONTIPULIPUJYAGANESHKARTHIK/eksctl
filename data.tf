@@ -13,7 +13,7 @@ data "aws_ami" "joindevops" {
   }
 }
 
-# your laptop public IP as seen by AWS (avoid Cloudflare-fronted endpoints like icanhazip when behind WARP/proxy)
+# your laptop public IP, SSH is allowed only from here
 data "http" "my_public_ip" {
   url = "https://checkip.amazonaws.com"
 }
