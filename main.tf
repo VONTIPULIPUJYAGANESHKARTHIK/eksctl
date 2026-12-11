@@ -52,8 +52,26 @@ resource "terraform_data" "cluster_delete" {
   provisioner "remote-exec" {
     when = destroy
     inline = [
-      # same file used for create; if this fails, destroy stops and the workstation is kept
-      "eksctl delete cluster -f ${self.input.eks_yaml} --disable-nodegroup-eviction --wait",
+      # same file used for create; tolerate missing eks.yaml or already-deleted cluster so destroy isn't blocked
+      <<-EOT
+      if [ ! -f "${self.input.eks_yaml}" ]; then
+        echo "eks.yaml not found; skipping eksctl delete."
+        exit 0
+      fi
+      set +e
+      OUT=$(eksctl delete cluster -f "${self.input.eks_yaml}" --disable-nodegroup-eviction --wait 2>&1)
+      RC=$?
+      set -e
+      echo "$OUT"
+      if [ "$RC" -eq 0 ]; then
+        exit 0
+      fi
+      if echo "$OUT" | grep -q "No cluster found"; then
+        echo "Cluster already deleted; continuing destroy."
+        exit 0
+      fi
+      exit "$RC"
+      EOT
     ]
 
     connection {
@@ -87,6 +105,7 @@ resource "terraform_data" "cluster_create" {
     destination = local.eks_yaml
   }
 
+  # keep sensitive credentials in their own remote-exec so eksctl output is not suppressed
   provisioner "remote-exec" {
     inline = [
       "set -e",
@@ -95,6 +114,12 @@ resource "terraform_data" "cluster_create" {
       "aws configure set aws_access_key_id ${local.aws_access_key}",
       "aws configure set aws_secret_access_key ${local.aws_secret_key}",
       "aws configure set region us-east-1",
+    ]
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "set -e",
       "aws sts get-caller-identity",
       "eksctl version && kubectl version --client",
       "eksctl create cluster -f ${local.eks_yaml}",
