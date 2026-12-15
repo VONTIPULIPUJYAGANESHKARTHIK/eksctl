@@ -8,7 +8,9 @@ metadata:
 managedNodeGroups:
   - name: roboshop-dev
     instanceTypes:
-      - m7i-flex.large
-      - c7i-flex.large
-      - t3.micro
+      - m5.large
+      - m5a.large
+      - c5.large
+      - c5a.large
+      - r5.large
     desiredCapacity: 2
